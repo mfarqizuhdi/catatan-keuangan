@@ -134,7 +134,7 @@ nav .on .ic{background:#0F2A2118}
 const $=id=>document.getElementById(id);
 const SHEETS=["Catatan Harian Farqi","Catatan Harian Putri"];
 const LS={url:"ck_apiurl",tok:"ck_token",usr:"ck_username",boot:"ck2_boot"};
-const API_URL="";/* <-- tempel URL Web App Apps Script (berakhiran /exec) di antara tanda kutip */
+const API_URL="https://script.google.com/macros/s/AKfycbweyCao-_R97VTa36f37eAY1npQN7WnVhitH3In5VLFg9xJYsk5PDCW7TYfGvK1UY4s/exec";/* <-- tempel URL Web App Apps Script (berakhiran /exec) di antara tanda kutip */
 let api=API_URL||localStorage.getItem(LS.url)||"",token=localStorage.getItem(LS.tok)||"",user=localStorage.getItem(LS.usr)||"";
 let S={trx:{},kat:[],sav:[]},view=SHEETS[0],jenis="pengeluaran",kodeKat=null,editId=null,editSav=null,jenisKat="pengeluaran",limit=50,chart=null,chartLoad=null,chartMode="doughnut",busy=0;
 
