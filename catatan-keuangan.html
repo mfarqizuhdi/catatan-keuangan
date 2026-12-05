@@ -65,6 +65,7 @@ nav .on .ic{background:#0F2A2118}
 .logo{width:52px;height:52px;border-radius:16px;background:var(--ink);color:#F2F7F3;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;margin:0 auto 12px}
 :focus-visible{outline:2px solid var(--in);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.dh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:16px 0 6px;font-size:13px}.dh:first-child{padding-top:2px}.dh span{font-size:12px;color:#0F2A2199;font-variant-numeric:tabular-nums}
 </style></head><body>
 <div id="bar"></div><div id="toast"></div>
 
@@ -96,8 +97,9 @@ nav .on .ic{background:#0F2A2118}
  </form>
 
  <div class="card"><div class="grid g2"><label>Dari<input type="date" id="fMulai"></label><label>Sampai<input type="date" id="fSelesai"></label></div>
+  <label>Kategori<select id="fKatF"><option value="">Semua kategori</option></select></label>
   <label>Cari keterangan<input id="fCari" type="search" placeholder="Contoh: kfc, bensin…" autocomplete="off"></label>
-  <button type="button" class="btn o" id="bCsv" style="width:100%;margin-bottom:8px">Ekspor CSV</button>
+  <div class="grid g2" style="margin-bottom:8px"><button type="button" class="btn o" id="bReset">Reset filter</button><button type="button" class="btn o" id="bCsv">Ekspor CSV</button></div>
   <div class="seg hide" id="segChart" style="margin-bottom:8px"><button type="button" data-c="doughnut" class="on">Lingkaran</button><button type="button" data-c="bar">Batang</button></div>
   <div class="cv hide" id="cvBox"><canvas id="cv"></canvas></div>
   <p class="mut hide" id="cvNo">Belum ada pengeluaran pada rentang ini.</p></div>
@@ -204,8 +206,8 @@ function hitungSaldo(list){
   let s=0;const m={};u.forEach(t=>{s+=(t.pemasukan||0)-(t.pengeluaran||0);m[t.id]=s});return m;
 }
 function terfilter(){
-  const a=$("fMulai").value,b=$("fSelesai").value,q=$("fCari").value.trim().toLowerCase();
-  return dataSheet().filter(t=>t.tanggal&&(!a||t.tanggal>=a)&&(!b||t.tanggal<=b)&&(!q||String(t.keterangan||"").toLowerCase().includes(q)))
+  const a=$("fMulai").value,b=$("fSelesai").value,q=$("fCari").value.trim().toLowerCase(),kf=$("fKatF").value;
+  return dataSheet().filter(t=>t.tanggal&&(!a||t.tanggal>=a)&&(!b||t.tanggal<=b)&&(!kf||String(t.kodeKategori)===kf)&&(!q||String(t.keterangan||"").toLowerCase().includes(q)))
     .sort((x,y)=>y.tanggal.localeCompare(x.tanggal)||(y.baris||9e9)-(x.baris||9e9));
 }
 function renderChips(){
@@ -218,22 +220,36 @@ $("segJenis").addEventListener("click",e=>{const b=e.target.closest("[data-j]");
   $("segJenis").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));renderChips()});
 $("nom").addEventListener("input",fmtInput);
 
+function isiFilterKat(){
+  const sel=$("fKatF"),cur=sel.value;
+  const grup=(j,l)=>{const r=S.kat.filter(k=>k.jenis===j).sort((a,b)=>a.kode-b.kode);return r.length?`<optgroup label="${l}">`+r.map(k=>`<option value="${k.kode}">${esc(k.nama)}</option>`).join("")+"</optgroup>":""};
+  sel.innerHTML='<option value="">Semua kategori</option>'+grup("pengeluaran","Pengeluaran")+grup("pemasukan","Pemasukan");
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:"";
+}
+function labelTgl(tg){
+  const d=new Date(tg+"T00:00:00"),n=new Date();n.setHours(0,0,0,0);const sel=Math.round((n-d)/864e5);
+  if(sel===0)return "Hari ini";if(sel===1)return "Kemarin";
+  return d.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"short",year:"numeric"});
+}
 function renderAll(){
   if(view==="sav")return renderSav();if(view==="kat")return renderKat();
   renderChips();
-  const data=terfilter(),saldo=hitungSaldo(dataSheet());
+  isiFilterKat();const data=terfilter(),saldo=hitungSaldo(dataSheet());
   let m=0,k=0;data.forEach(t=>{m+=t.pemasukan||0;k+=t.pengeluaran||0});
   $("sIn").textContent=rp(m);$("sOut").textContent=rp(k);$("sSaldo").textContent=rp(m-k);$("sSaldo").style.color=m-k<0?"#FFB4A3":"";$("rIn").style.width=(m+k?Math.round(m/(m+k)*100):0)+"%";
   $("cnt").textContent=data.length?data.length+" transaksi":"";
-  $("list").innerHTML=data.slice(0,limit).map(t=>`<div class="row${t.pending?" p":""}"><div class="rl"><span class="ch ${t.pemasukan?"i":"o"}">${esc((t.kategori||namaKat(t.kodeKategori)||"?").charAt(0).toUpperCase())}</span><b>${esc(t.kategori||namaKat(t.kodeKategori))}</b><span class="mut">${tglFmt(t.tanggal)}${t.keterangan?", "+esc(t.keterangan):""}</span></div>
+  let tglAkhir="";const net={};data.forEach(t=>{net[t.tanggal]=(net[t.tanggal]||0)+(t.pemasukan||0)-(t.pengeluaran||0)});
+  const kepala=tg=>{if(tg===tglAkhir)return "";tglAkhir=tg;const n=net[tg];return `<div class="dh"><b>${labelTgl(tg)}</b><span>${n===0?"Rp 0":(n<0?"−":"+")+rp(Math.abs(n))}</span></div>`};
+  $("list").innerHTML=data.slice(0,limit).map(t=>kepala(t.tanggal)+`<div class="row${t.pending?" p":""}"><div class="rl"><span class="ch ${t.pemasukan?"i":"o"}">${esc((t.kategori||namaKat(t.kodeKategori)||"?").charAt(0).toUpperCase())}</span><b>${esc(t.kategori||namaKat(t.kodeKategori))}</b><span class="mut">${t.keterangan?esc(t.keterangan):"Tanpa keterangan"}</span></div>
    <div class="r"><div class="a ${t.pemasukan?"in":"out"}">${t.pemasukan?"+"+rp(t.pemasukan):"−"+rp(t.pengeluaran)}</div><span class="mut">${t.pending?"menyimpan…":"Saldo "+rp(saldo[t.id])}</span>
-   ${t.pending?"":`<div><button class="lnk" data-e="${esc(t.id)}">Edit</button><button class="lnk" data-d="${esc(t.id)}">Hapus</button></div>`}</div></div>`).join("")||'<p class="mut" style="padding:24px 0;text-align:center">Belum ada transaksi di periode ini. Catat yang pertama lewat form di atas.</p>';
+   ${t.pending?"":`<div><button class="lnk" data-e="${esc(t.id)}">Edit</button><button class="lnk" data-d="${esc(t.id)}">Hapus</button></div>`}</div></div>`).join("")||'<p class="mut" style="padding:24px 0;text-align:center">Tidak ada transaksi yang cocok. Ubah filter, atau catat transaksi baru lewat form di atas.</p>';
   $("more").classList.toggle("hide",data.length<=limit);
   renderChart(data);
 }
 $("more").addEventListener("click",()=>{limit+=50;renderAll()});
 let tF;function tundaRender(){clearTimeout(tF);tF=setTimeout(()=>{limit=50;renderAll()},200)}
-$("fMulai").addEventListener("input",tundaRender);$("fSelesai").addEventListener("input",tundaRender);$("fCari").addEventListener("input",tundaRender);
+$("fMulai").addEventListener("input",tundaRender);$("fSelesai").addEventListener("input",tundaRender);$("fCari").addEventListener("input",tundaRender);$("fKatF").addEventListener("change",tundaRender);
+$("bReset").addEventListener("click",()=>{$("fMulai").value="";$("fSelesai").value="";$("fCari").value="";$("fKatF").value="";limit=50;renderAll();toast("Filter direset")});
 
 function muatChart(){
   if(window.Chart)return Promise.resolve();
