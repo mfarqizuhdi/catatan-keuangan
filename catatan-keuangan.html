@@ -1,7 +1,13 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#14231d"><title>Catatan Keuangan</title>
+<meta name="theme-color" content="#0F2A21"><title>Catatan Keuangan</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Keuangan">
 <style>
 :root{--ink:#0F2A21;--paper:#EDF1EC;--line:#DCE3DC;--in:#178A5B;--out:#C4472F;--card:#fff}
 *{box-sizing:border-box;margin:0}
@@ -90,7 +96,7 @@ nav .on .ic{background:#0F2A2118}
  <form id="fTrx" class="card act">
   <div class="seg" id="segJenis"><button type="button" data-j="pengeluaran" class="on">Pengeluaran</button><button type="button" data-j="pemasukan">Pemasukan</button></div>
   <label>Nominal (Rp)<input id="nom" inputmode="numeric" autocomplete="off" placeholder="0" required style="font-size:22px;font-weight:700"></label>
-  <div class="k">Kategori</div><div class="chips" id="chips"></div>
+  <label>Kategori<select id="selKat"></select></label>
   <div class="grid g2"><label>Tanggal<input type="date" id="tgl" required></label>
   <label>Keterangan<input id="ket" maxlength="150" placeholder="Opsional"></label></div>
   <div style="display:flex;gap:8px"><button class="btn" style="flex:1" id="bSimpan">Simpan</button><button type="button" class="btn o hide" id="bBatal">Batal</button></div>
@@ -134,7 +140,7 @@ nav .on .ic{background:#0F2A2118}
 const $=id=>document.getElementById(id);
 const SHEETS=["Catatan Harian Farqi","Catatan Harian Putri"];
 const LS={url:"ck_apiurl",tok:"ck_token",usr:"ck_username",boot:"ck2_boot"};
-const API_URL="https://script.google.com/macros/s/AKfycbweyCao-_R97VTa36f37eAY1npQN7WnVhitH3In5VLFg9xJYsk5PDCW7TYfGvK1UY4s/exec";/* <-- tempel URL Web App Apps Script (berakhiran /exec) di antara tanda kutip */
+const API_URL="";/* <-- tempel URL Web App Apps Script (berakhiran /exec) di antara tanda kutip */
 let api=API_URL||localStorage.getItem(LS.url)||"",token=localStorage.getItem(LS.tok)||"",user=localStorage.getItem(LS.usr)||"";
 let S={trx:{},kat:[],sav:[]},view=SHEETS[0],jenis="pengeluaran",kodeKat=null,editId=null,editSav=null,jenisKat="pengeluaran",limit=50,chart=null,chartLoad=null,chartMode="doughnut",busy=0;
 
@@ -146,7 +152,7 @@ const tglFmt=i=>i?new Date(i+"T00:00:00").toLocaleDateString("id-ID",{day:"2-dig
 const angka=s=>Number(String(s).replace(/\D/g,""))||0;
 const fmtInput=e=>{const n=angka(e.target.value);e.target.value=n?n.toLocaleString("id-ID"):""};
 const namaKat=k=>{const x=S.kat.find(c=>Number(c.kode)===Number(k));return x?x.nama:"(kategori dihapus)"};
-let tT;function toast(m,err){const t=$("toast");t.textContent=m;t.className="s"+(err?" e":"");clearTimeout(tT);tT=setTimeout(()=>t.className="",err?4000:1800)}
+let tT;function toast(m,err,ms){const t=$("toast");t.textContent=m;t.className="s"+(err?" e":"");clearTimeout(tT);tT=setTimeout(()=>t.className="",ms||(err?4000:1800))}
 function loading(d){busy=Math.max(0,busy+d);$("bar").style.width=busy?"70%":"100%";if(!busy)setTimeout(()=>{if(!busy)$("bar").style.width="0"},300)}
 
 async function post(action,p){
@@ -213,9 +219,11 @@ function terfilter(){
 function renderChips(){
   const rel=S.kat.filter(k=>k.jenis===jenis).sort((a,b)=>a.kode-b.kode);
   if(!rel.some(k=>Number(k.kode)===Number(kodeKat)))kodeKat=rel.length?rel[0].kode:null;
-  $("chips").innerHTML=rel.map(k=>`<button type="button" data-k="${k.kode}" class="${Number(k.kode)===Number(kodeKat)?"on":""}">${esc(k.nama)}</button>`).join("")||'<span class="mut">Belum ada kategori.</span>';
+  const s=$("selKat");
+  s.innerHTML=rel.map(k=>`<option value="${k.kode}">${esc(k.nama)}</option>`).join("")||'<option value="">Belum ada kategori</option>';
+  s.value=kodeKat==null?"":String(kodeKat);
 }
-$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b){kodeKat=Number(b.dataset.k);renderChips()}});
+$("selKat").addEventListener("change",e=>{kodeKat=e.target.value===""?null:Number(e.target.value)});
 $("segJenis").addEventListener("click",e=>{const b=e.target.closest("[data-j]");if(!b)return;jenis=b.dataset.j;
   $("segJenis").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));renderChips()});
 $("nom").addEventListener("input",fmtInput);
@@ -412,5 +420,9 @@ function boot(){
   $("tgl").value=hariIni();renderNav();pindah(view);sinkron();
 }
 if(api&&token)boot();else tampilLogin();
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+  navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.type==="update")toast("Versi baru tersedia. Tutup lalu buka lagi aplikasi.",false,6000)});
+}
 })();
 </script></body></html>
