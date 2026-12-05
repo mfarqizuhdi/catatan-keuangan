@@ -9,6 +9,11 @@ body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;backgrou
 .hide{display:none!important}.mut{color:#14231d80;font-size:12px}.r{text-align:right}
 main{max-width:760px;margin:0 auto;padding:14px}
 h1{font-size:18px;padding:14px;max-width:760px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:760px;margin:0 auto;padding-right:10px}
+.top h1{margin:0;padding:14px 0 14px 14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who{display:flex;align-items:center;gap:6px;flex:none}
+.who #who{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av{width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .grid{display:grid;gap:10px}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:1fr 1fr}
 .k{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#14231d80}
@@ -38,7 +43,6 @@ nav button{flex:1;border:0;background:none;padding:12px 4px;font-size:12px;font-
 <div id="login" class="hide"><main style="max-width:380px;padding-top:12vh">
 <h1 style="text-align:center">Catatan Keuangan</h1>
 <form id="fLogin" class="card">
-<label id="lUrl">URL Server (Web App)<input id="url" type="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
 <label>Username<input id="usr" required autocomplete="username"></label>
 <label>Password<input id="pwd" type="password" required autocomplete="current-password"></label>
 <button class="btn" style="width:100%" id="bLogin">Masuk</button>
@@ -46,7 +50,8 @@ nav button{flex:1;border:0;background:none;padding:12px 4px;font-size:12px;font-
 </form></main></div>
 
 <div id="app" class="hide">
-<h1 id="judul"></h1>
+<header class="top"><h1 id="judul"></h1>
+<div class="who"><span class="av" id="av"></span><span class="mut" id="who"></span><button class="lnk" id="bKeluar">Keluar</button></div></header>
 <main>
 <section id="vTrx">
  <div class="card"><div class="grid g3">
@@ -96,7 +101,8 @@ nav button{flex:1;border:0;background:none;padding:12px 4px;font-size:12px;font-
 const $=id=>document.getElementById(id);
 const SHEETS=["Catatan Harian Farqi","Catatan Harian Putri"];
 const LS={url:"ck_apiurl",tok:"ck_token",usr:"ck_username",boot:"ck2_boot"};
-let api=localStorage.getItem(LS.url)||"",token=localStorage.getItem(LS.tok)||"",user=localStorage.getItem(LS.usr)||"";
+const API_URL="";/* <-- tempel URL Web App Apps Script (berakhiran /exec) di antara tanda kutip */
+let api=API_URL||localStorage.getItem(LS.url)||"",token=localStorage.getItem(LS.tok)||"",user=localStorage.getItem(LS.usr)||"";
 let S={trx:{},kat:[],sav:[]},view=SHEETS[0],jenis="pengeluaran",kodeKat=null,editId=null,editSav=null,jenisKat="pengeluaran",limit=50,chart=null,chartLoad=null,busy=0;
 
 const uid=()=>(crypto.randomUUID&&crypto.randomUUID())||("x"+Date.now().toString(36)+Math.random().toString(36).slice(2,12));
@@ -123,11 +129,11 @@ async function post(action,p){
 function simpanCache(){try{localStorage.setItem(LS.boot,JSON.stringify(S))}catch(e){}}
 
 /* ---------- LOGIN ---------- */
-function tampilLogin(msg){$("app").classList.add("hide");$("login").classList.remove("hide");$("url").value=api;$("lUrl").classList.toggle("hide",!!api);$("lMsg").textContent=msg||""}
+function tampilLogin(msg){$("app").classList.add("hide");$("login").classList.remove("hide");$("lMsg").textContent=msg||"";if(user){$("usr").value=user;setTimeout(()=>$("pwd").focus(),50)}}
 function paksaLogin(msg){token="";localStorage.removeItem(LS.tok);tampilLogin(msg||"Sesi berakhir, silakan login kembali.")}
 $("fLogin").addEventListener("submit",async e=>{
-  e.preventDefault();const u=$("url").value.trim();if(u)api=u;
-  if(!api){$("lUrl").classList.remove("hide");$("lMsg").textContent="Isi URL server dulu.";return}
+  e.preventDefault();
+  if(!api){$("lMsg").textContent="URL server belum diatur. Isi konstanta API_URL di bagian atas script.";return}
   $("bLogin").disabled=true;$("bLogin").textContent="Memeriksa...";$("lMsg").textContent="";
   try{
     const r=await fetch(api,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"login",username:$("usr").value.trim(),password:$("pwd").value})});
@@ -136,11 +142,15 @@ $("fLogin").addEventListener("submit",async e=>{
   }catch(err){$("lMsg").textContent=err instanceof TypeError?"Tidak bisa menghubungi server. Cek URL & koneksi.":err.message}
   $("bLogin").disabled=false;$("bLogin").textContent="Masuk";
 });
-$("bLogout").addEventListener("click",async()=>{
-  if(!confirm("Keluar dari aplikasi?"))return;
-  try{await fetch(api,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"logout",token})})}catch(e){}
-  token="";user="";localStorage.removeItem(LS.tok);localStorage.removeItem(LS.usr);localStorage.removeItem(LS.boot);tampilLogin();
-});
+async function keluar(){
+  if(!confirm("Keluar dari akun "+user+"?"))return;
+  const t=token;
+  try{await fetch(api,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"logout",token:t})})}catch(e){}
+  token="";user="";S={trx:{},kat:[],sav:[]};view=SHEETS[0];batalEdit();
+  localStorage.removeItem(LS.tok);localStorage.removeItem(LS.usr);localStorage.removeItem(LS.boot);
+  $("usr").value="";$("pwd").value="";tampilLogin();
+}
+$("bLogout").addEventListener("click",keluar);$("bKeluar").addEventListener("click",keluar);
 
 /* ---------- NAV ---------- */
 function renderNav(){
@@ -306,6 +316,7 @@ async function sinkron(){
 function boot(){
   $("login").classList.add("hide");$("app").classList.remove("hide");
   try{const c=JSON.parse(localStorage.getItem(LS.boot)||"null");if(c&&c.trx){S=Object.assign({trx:{},kat:[],sav:[]},c)}}catch(e){}
+  $("who").textContent=user;$("av").textContent=(user[0]||"?").toUpperCase();
   $("tgl").value=hariIni();renderNav();pindah(view);sinkron();
 }
 if(api&&token)boot();else tampilLogin();
