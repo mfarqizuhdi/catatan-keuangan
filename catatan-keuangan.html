@@ -107,12 +107,13 @@ nav .on .ic{background:#0F2A2118}
 </section>
 
 <section id="vSav" class="hide">
- <div class="card"><div class="k">Total Savings</div><div class="v" id="savTot" style="font-size:24px">Rp 0</div></div>
+ <div class="card"><div class="k" id="savLbl">Total Savings</div><div class="v" id="savTot" style="font-size:24px">Rp 0</div></div>
  <form id="fSav" class="card"><b id="savJudul">Tambah Savings</b>
   <label style="margin-top:8px">Nama<input id="svNama" required maxlength="50" placeholder="Contoh: Dana Darurat"></label>
   <div class="grid g2"><label>Sumber Dana<input id="svSumber" maxlength="50" placeholder="Contoh: BCA"></label>
   <label>Saldo (Rp)<input id="svSaldo" inputmode="numeric" required placeholder="0"></label></div>
   <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Simpan</button><button type="button" class="btn o hide" id="svBatal">Batal</button></div></form>
+ <div class="card" style="padding:8px 14px"><input id="fCariSav" type="search" placeholder="Cari nama savings…" autocomplete="off" style="margin:0"></div>
  <div class="card" id="savList"></div>
 </section>
 
@@ -302,9 +303,11 @@ $("list").addEventListener("click",async e=>{
 /* ---------- SAVINGS ---------- */
 $("svSaldo").addEventListener("input",fmtInput);
 function renderSav(){
-  $("savTot").textContent=rp(S.sav.reduce((a,s)=>a+(s.saldo||0),0));
-  $("savList").innerHTML=S.sav.map(s=>`<div class="row${s.pending?" p":""}"><div style="min-width:0"><b>${esc(s.nama)}</b><span class="mut">${esc(s.sumberDana)||"—"}</span></div>
-   <div class="r"><div class="a">${rp(s.saldo)}</div>${s.pending?'<span class="mut">menyimpan…</span>':`<div><button class="lnk" data-se="${esc(s.id)}">Edit</button><button class="lnk" data-sd="${esc(s.id)}">Hapus</button></div>`}</div></div>`).join("")||'<p class="mut" style="text-align:center;padding:16px 0">Belum ada savings. Tambahkan yang pertama lewat form di atas.</p>';
+  const q=$("fCariSav").value.trim().toLowerCase(),dat=q?S.sav.filter(s=>String(s.nama||"").toLowerCase().includes(q)):S.sav;
+  $("savLbl").textContent=q?"Total hasil pencarian":"Total Savings";
+  $("savTot").textContent=rp(dat.reduce((a,s)=>a+(s.saldo||0),0));
+  $("savList").innerHTML=dat.map(s=>`<div class="row${s.pending?" p":""}"><div style="min-width:0"><b>${esc(s.nama)}</b><span class="mut">${esc(s.sumberDana)||"—"}</span></div>
+   <div class="r"><div class="a">${rp(s.saldo)}</div>${s.pending?'<span class="mut">menyimpan…</span>':`<div><button class="lnk" data-se="${esc(s.id)}">Edit</button><button class="lnk" data-sd="${esc(s.id)}">Hapus</button></div>`}</div></div>`).join("")||(q?'<p class="mut" style="text-align:center;padding:16px 0">Tidak ada savings dengan nama itu.</p>':'<p class="mut" style="text-align:center;padding:16px 0">Belum ada savings. Tambahkan yang pertama lewat form di atas.</p>');
 }
 $("fSav").addEventListener("submit",async e=>{
   e.preventDefault();
@@ -315,11 +318,11 @@ $("fSav").addEventListener("submit",async e=>{
     try{const d=await post("updateSaving",{id,data});S.sav=d.savings;simpanCache();toast("Savings diperbarui")}catch(err){S.sav=lamaList;toast("Gagal: "+err.message,true)}
     renderSav();return;
   }
-  const id=uid();S.sav.push(Object.assign({id,pending:true},data));batalEdit();renderSav();
+  const id=uid();S.sav.push(Object.assign({id,pending:true},data));batalEdit();$("fCariSav").value="";renderSav();
   try{const d=await post("addSaving",{data:Object.assign({id},data)});S.sav=d.savings;simpanCache();toast("Savings ditambahkan")}catch(err){S.sav=lamaList;toast("Gagal: "+err.message,true)}
   renderSav();
 });
-$("svBatal").addEventListener("click",batalEdit);
+$("svBatal").addEventListener("click",batalEdit);$("fCariSav").addEventListener("input",renderSav);
 $("savList").addEventListener("click",async e=>{
   const be=e.target.closest("[data-se]"),bd=e.target.closest("[data-sd]");
   if(be){const s=S.sav.find(x=>x.id===be.dataset.se);if(!s)return;if(!s.id){toast("Jalankan migrasiId() di Apps Script dulu.",true);return}
